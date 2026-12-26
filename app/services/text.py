@@ -29,7 +29,9 @@ STOPWORDS = frozenset(
         "this", "those", "through", "to", "too", "under", "until", "up", "very",
         "was", "we", "were", "what", "when", "where", "which", "while", "who",
         "whom", "whose", "why", "will", "with", "would", "you", "your", "yours",
-        "hi", "hello", "tell", "show", "give",
+        "hi", "hello", "tell", "show", "give", "sent", "send", "gave",
+        "given", "offer", "offers", "offered", "far", "happen",
+        "happens", "happened",
     }
 )
 
@@ -37,9 +39,10 @@ STOPWORDS = frozenset(
 # topic. They are ignored when deciding whether the policies cover a question.
 GENERIC_QUERY_WORDS = frozenset(
     {
-        "calculate", "calculation", "company", "describe", "detail", "details",
-        "determine", "employee", "employees", "explain", "handle", "information",
-        "policy", "policies", "provide", "treatment", "whether", "within",
+        "calculate", "calculation", "company", "deadline", "describe", "detail",
+        "details", "determine", "employee", "employees", "explain", "handle",
+        "information", "policy", "policies", "provide", "treatment", "whether",
+        "within",
     }
 )
 
@@ -53,7 +56,7 @@ SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
     ("office", "onsite", "workplace", "attendance"),
     ("travel", "trip", "journey", "flight", "flights", "fly"),
     ("international", "abroad", "overseas", "foreign"),
-    ("notice", "notify", "notification", "advance", "prior", "ahead", "request", "requested", "booking"),
+    ("notice", "notify", "notification", "advance", "prior", "ahead", "request", "requested"),
     ("expense", "claim", "claims", "reimbursement", "reimburse", "reimbursed", "receipt", "receipts", "cost", "costs"),
     ("submit", "submission", "submitted", "submitting", "file", "filing"),
     ("stolen", "steal", "stole", "theft", "lost", "lose", "missing", "misplaced"),
@@ -71,6 +74,9 @@ SYNONYM_GROUPS: tuple[tuple[str, ...], ...] = (
     ("complete", "completing", "completion", "completed", "finish", "finished"),
     ("fund", "funded", "funding", "pay", "pays", "paid", "payment"),
     ("worth", "value", "valued", "cost"),
+    ("keep", "kept", "keeping"),
+    ("use", "used", "using", "uses"),
+    ("owe", "owed", "owes", "repay", "repays", "repayment", "repayable"),
 )
 
 
