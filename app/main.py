@@ -58,7 +58,7 @@ def create_app(answer_service: AnswerService | None = None) -> FastAPI:
 
     @application.exception_handler(RequestValidationError)
     async def validation_exception_handler(
-        request: Request, exc: RequestValidationError
+        request: Request, _exc: RequestValidationError
     ) -> JSONResponse:
         logger.warning("Invalid request to %s %s", request.method, request.url.path)
         return JSONResponse(
@@ -78,7 +78,7 @@ def create_app(answer_service: AnswerService | None = None) -> FastAPI:
 
     @application.exception_handler(Exception)
     async def unhandled_exception_handler(
-        request: Request, exc: Exception
+        request: Request, _exc: Exception
     ) -> JSONResponse:
         logger.exception(
             "Unhandled error while processing %s %s", request.method, request.url.path
