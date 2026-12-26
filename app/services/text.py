@@ -8,7 +8,6 @@ paraphrases.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 
 TOKEN_PATTERN = re.compile(r"[a-z]+|[0-9]+(?:[.,][0-9]+)*", re.IGNORECASE)
 
@@ -137,11 +136,6 @@ def is_numeric(token: str) -> bool:
     return token.isdigit() or bool(re.fullmatch(r"[0-9]+(?:[.,][0-9]+)*", token))
 
 
-def content_tokens(text: str) -> list[str]:
-    """Return all tokens that are not stopwords."""
-    return [token for token in tokenize(text) if token not in STOPWORDS]
-
-
 def salient_query_tokens(question: str) -> list[str]:
     """Return unique, meaningful question tokens in their original form."""
     seen: dict[str, None] = {}
@@ -177,12 +171,3 @@ def all_expansion_stems(token: str) -> set[str]:
     base = stem(token)
     return {base} | set(EXPANSIONS.get(base, ()))
 
-
-def matched_query_stems(
-    query_tokens: Iterable[str], document_tokens: set[str]
-) -> list[str]:
-    matched: list[str] = []
-    for token in query_tokens:
-        if all_expansion_stems(token) & document_tokens:
-            matched.append(token)
-    return matched

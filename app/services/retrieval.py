@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from app.services.ingestion import PolicyCorpus, PolicySection
 from app.services.text import (
     STOPWORDS,
+    all_expansion_stems,
     expand_query_weights,
     salient_query_tokens,
     stem,
@@ -223,14 +224,16 @@ class RetrievalEngine:
             if score >= cutoff
         ][:limit]
 
+        expanded_query_terms: set[str] = set()
+        for token in query_tokens:
+            expanded_query_terms.update(all_expansion_stems(token))
+
         union_tokens: set[str] = set()
         hits: list[RetrievalHit] = []
         for score, item in selected:
             union_tokens.update(item.token_set)
             matched = tuple(
-                token
-                for token in self._expand_query_token_set(query_tokens)
-                if token in item.token_set
+                sorted(expanded_query_terms & item.token_set)
             )
             hits.append(
                 RetrievalHit(
@@ -256,16 +259,6 @@ class RetrievalEngine:
         )
 
     @staticmethod
-    def _expand_query_token_set(query_tokens: tuple[str, ...]) -> set[str]:
-        from app.services.text import all_expansion_stems
-
-        expanded: set[str] = set()
-        for token in query_tokens:
-            expanded.update(all_expansion_stems(token))
-        return expanded
-
-    @staticmethod
-    @staticmethod
     def _compute_coverage(
         query_tokens: tuple[str, ...], document_tokens: set[str]
     ) -> float:
@@ -273,10 +266,6 @@ class RetrievalEngine:
             return 0.0
         covered = 0
         for token in query_tokens:
-            if RetrievalEngine._expand_query_token_set((token,)) & document_tokens:
+            if all_expansion_stems(token) & document_tokens:
                 covered += 1
         return covered / len(query_tokens)
-
-    def get_section(self, doc_id: str, section: str) -> PolicySection | None:
-        """Return one parsed section from the indexed corpus."""
-        return self.corpus.get_section(doc_id, section)
