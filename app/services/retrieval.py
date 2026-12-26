@@ -8,6 +8,7 @@ the retrieved evidence is strong enough to answer a question at all.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -55,6 +56,7 @@ class _IndexedSection:
     term_frequencies: Counter[str]
     length: int
     token_set: frozenset[str]
+    sequence: tuple[str, ...]
 
 
 class RetrievalEngine:
@@ -64,10 +66,10 @@ class RetrievalEngine:
         self,
         corpus: PolicyCorpus,
         *,
-        top_k: int = 8,
+        top_k: int = 12,
         min_coverage: float = 0.7,
         min_score: float = 1.0,
-        relative_score_cutoff: float = 0.25,
+        relative_score_cutoff: float = 0.15,
         k1: float = 1.5,
         b: float = 0.75,
     ) -> None:
@@ -87,24 +89,44 @@ class RetrievalEngine:
         )
 
     def _index_section(self, section: PolicySection) -> _IndexedSection:
-        # The document title and section heading help rank the right section
-        # inside a multi-section policy; the heading gets extra weight.
-        text_parts = [
-            section.doc_title,
-            section.heading,
-            section.heading,
-            section.body,
-        ]
-        tokens = [
+        # Rank with the section body and heading. The document title is kept
+        # for evidence coverage only: repeating it in every section would blur
+        # the difference between sections of the same policy.
+        body_tokens: list[str] = []
+        sequence: list[str] = []
+        for line in section.body.splitlines():
+            line = line.strip().lstrip("-* ").strip()
+            if not line:
+                continue
+            for sentence in re.split(r"(?<=[.!?])\s+", line):
+                sentence_tokens = [
+                    stem(token)
+                    for token in tokenize(sentence)
+                    if token not in STOPWORDS
+                ]
+                body_tokens.extend(sentence_tokens)
+                sequence.extend(sentence_tokens)
+                # Boundary marker prevents phrase matches across sentences.
+                sequence.append("|")
+        heading_tokens = [
             stem(token)
-            for token in tokenize(" ".join(text_parts))
+            for token in tokenize(section.heading)
             if token not in STOPWORDS
         ]
+        ranking_tokens = body_tokens + heading_tokens
+        title_tokens = [
+            stem(token)
+            for token in tokenize(section.doc_title)
+            if token not in STOPWORDS
+        ]
+        sequence.append("|")
+        sequence.extend(heading_tokens)
         return _IndexedSection(
             section=section,
-            term_frequencies=Counter(tokens),
-            length=len(tokens),
-            token_set=frozenset(tokens),
+            term_frequencies=Counter(ranking_tokens),
+            length=len(ranking_tokens),
+            token_set=frozenset(ranking_tokens) | frozenset(title_tokens),
+            sequence=tuple(sequence),
         )
 
     def _compute_doc_frequencies(self) -> Counter[str]:
@@ -122,7 +144,12 @@ class RetrievalEngine:
         """Expose the corpus IDF for a stemmed term."""
         return self._idf(term)
 
-    def _score_section(self, item: _IndexedSection, weights: dict[str, float]) -> float:
+    def _score_section(
+        self,
+        item: _IndexedSection,
+        weights: dict[str, float],
+        phrase_pairs: tuple[tuple[str, str], ...] = (),
+    ) -> float:
         if not self._index or self._average_length == 0:
             return 0.0
         score = 0.0
@@ -135,6 +162,11 @@ class RetrievalEngine:
                 continue
             numerator = tf * (self.k1 + 1.0)
             score += weight * self._idf(term) * (numerator / (tf + norm))
+        if phrase_pairs and item.sequence:
+            adjacent = set(zip(item.sequence, item.sequence[1:]))
+            for first, second in phrase_pairs:
+                if (first, second) in adjacent:
+                    score += 0.75 * (self._idf(first) + self._idf(second))
         return score
 
     def query_terms(self, question: str) -> tuple[str, ...]:
@@ -156,9 +188,20 @@ class RetrievalEngine:
                 supported=False,
             )
 
+        stemmed_terms: list[str] = []
+        for token in query_tokens:
+            base = stem(token)
+            if base not in stemmed_terms:
+                stemmed_terms.append(base)
+        phrase_pairs = tuple(
+            (first, second)
+            for first, second in zip(stemmed_terms, stemmed_terms[1:])
+            if first != second
+        )
+
         scored: list[tuple[float, _IndexedSection]] = []
         for item in self._index:
-            score = self._score_section(item, weights)
+            score = self._score_section(item, weights, phrase_pairs)
             if score > 0:
                 scored.append((score, item))
         scored.sort(key=lambda pair: (-pair[0], pair[1].section.doc_id, pair[1].section.section))
@@ -221,6 +264,7 @@ class RetrievalEngine:
             expanded.update(all_expansion_stems(token))
         return expanded
 
+    @staticmethod
     @staticmethod
     def _compute_coverage(
         query_tokens: tuple[str, ...], document_tokens: set[str]
