@@ -183,7 +183,17 @@ class AnswerService:
 
     def _statement_score(self, statement: Statement, weights: dict[str, float]) -> float:
         tokens = {stem(token) for token in tokenize(statement.plain_text)}
-        return sum(weight for term, weight in weights.items() if term in tokens)
+        heading_tokens = {
+            stem(token) for token in tokenize(statement.heading)
+        }
+        score = 0.0
+        for term, weight in weights.items():
+            if term in tokens:
+                score += weight
+            elif term in heading_tokens:
+                # Heading context helps, but must not outweigh the statement text.
+                score += 0.25 * weight
+        return score
 
     @staticmethod
     def _matched_query_tokens(
@@ -206,6 +216,25 @@ class AnswerService:
 
         primary = retrieval_result.hits[0]
         statements = self._statements_for(primary.section)
+        if not statements:
+            return self._refusal()
+        if len(statements) <= 2:
+            # A very short section is focused on one topic; its heading gives
+            # the context, so include every statement in source order.
+            citations = tuple(
+                Citation(
+                    doc_id=stmt.doc_id,
+                    section=stmt.section,
+                    quote=stmt.raw_text,
+                )
+                for stmt in statements
+            )
+            return AnswerResult(
+                answered=True,
+                answer=" ".join(stmt.plain_text for stmt in statements),
+                citations=citations,
+            )
+
         scored: list[tuple[float, Statement, set[str]]] = []
         for statement in statements:
             score = self._statement_score(statement, weights)

@@ -148,7 +148,7 @@ class PolicyLoader:
             UnicodeError: the file is not valid UTF-8.
         """
         file_path = Path(path)
-        raw_text = file_path.read_text(encoding="utf-8")
+        raw_text = file_path.read_text(encoding="utf-8-sig")
         doc_id = file_path.stem
 
         if not raw_text.strip():
