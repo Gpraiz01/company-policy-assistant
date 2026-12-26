@@ -118,6 +118,10 @@ class RetrievalEngine:
         df = self._doc_frequencies.get(term, 0)
         return math.log(1.0 + (total - df + 0.5) / (df + 0.5))
 
+    def term_idf(self, term: str) -> float:
+        """Expose the corpus IDF for a stemmed term."""
+        return self._idf(term)
+
     def _score_section(self, item: _IndexedSection, weights: dict[str, float]) -> float:
         if not self._index or self._average_length == 0:
             return 0.0
